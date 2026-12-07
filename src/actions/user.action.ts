@@ -102,78 +102,102 @@ export async function getRandomUsers(
 
     const followingUserIds = followingIds.map((f) => f.followingId);
 
-    // Find users who are followed by someone i follow
-    const mutualConnection = await prisma.user.findMany({
-      where: {
-        AND: [
-          {
-            followers: {
-              some: {
-                followerId: {
-                  in: followingUserIds,
-                },
+    const userSelect = {
+      id: true,
+      name: true,
+      username: true,
+      image: true,
+      _count: {
+        select: {
+          followers: true,
+          following: true,
+        },
+      },
+    } as const;
+
+    // Mutual candidates: followed by someone I follow, excluding people I already follow and myself.
+    const mutualWhere = {
+      AND: [
+        {
+          followers: {
+            some: {
+              followerId: {
+                in: followingUserIds,
               },
             },
           },
-          {
-            id: {
-              notIn: followingUserIds,
-            },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        image: true,
-        _count: {
-          select: {
-            followers: true,
-            following: true,
+        },
+        {
+          id: {
+            notIn: followingUserIds,
           },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
-
-    const fallBackConnection = await prisma.user.findMany({
-      where: {
-        AND: [
-          {
-            id: {
-              not: userId, // Exclude myself
-            },
-          },
-          {
-            id: {
-              notIn: followingUserIds, // Exclude users i already follow
-            },
-          },
-        ],
-      },
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        image: true,
-        _count: {
-          select: {
-            followers: true,
-            following: true,
+        {
+          id: {
+            not: userId,
           },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+      ],
+    };
 
-    const combinedUser = [...mutualConnection, ...fallBackConnection];
-    const paginatedUsers = combinedUser.slice(skip, skip + n);
-    return paginatedUsers;
+    // Fallback candidates: everyone I don't follow and am not.
+    const fallbackWhere = {
+      AND: [
+        {
+          id: {
+            not: userId,
+          },
+        },
+        {
+          id: {
+            notIn: followingUserIds,
+          },
+        },
+      ],
+    };
+
+    // Paginate in the database: count each bucket, then fetch only the needed slices.
+    const [mutualCount, fallbackCount] = await Promise.all([
+      prisma.user.count({ where: mutualWhere }),
+      prisma.user.count({ where: fallbackWhere }),
+    ]);
+
+    const result: User[] = [];
+    let remaining = n;
+    let cursor = skip;
+
+    if (cursor < mutualCount && remaining > 0) {
+      const take = Math.min(remaining, mutualCount - cursor);
+      const mutuals = await prisma.user.findMany({
+        where: mutualWhere,
+        select: userSelect,
+        orderBy: {
+          createdAt: 'desc',
+        },
+        skip: cursor,
+        take,
+      });
+      result.push(...mutuals);
+      remaining -= mutuals.length;
+      cursor = 0;
+    } else {
+      cursor -= mutualCount;
+    }
+
+    if (remaining > 0 && cursor < fallbackCount) {
+      const fallbacks = await prisma.user.findMany({
+        where: fallbackWhere,
+        select: userSelect,
+        orderBy: {
+          createdAt: 'desc',
+        },
+        skip: cursor,
+        take: remaining,
+      });
+      result.push(...fallbacks);
+    }
+
+    return result;
   } catch (error) {
     console.log('Error while fetching random users', error);
     return [];

@@ -27,12 +27,14 @@ export async function createPost(content: string, imageUrl?: string) {
   }
 }
 
-export async function getPosts() {
+export async function getPosts(options?: { cursor?: string; take?: number }) {
+  const take = options?.take ?? 20;
+  const cursor = options?.cursor;
   try {
     const posts = await prisma.post.findMany({
-      orderBy: {
-        createdAt: 'desc',
-      },
+      take,
+      ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         author: {
           select: {
@@ -43,6 +45,7 @@ export async function getPosts() {
           },
         },
         comments: {
+          take: 5,
           include: {
             author: {
               select: {
@@ -83,16 +86,6 @@ export async function toggleLike(postId: string) {
     const userId = await getDbUserId();
     if (!userId) return;
 
-    // check if like exists
-    const existingLike = await prisma.like.findUnique({
-      where: {
-        userId_postId: {
-          userId,
-          postId,
-        },
-      },
-    });
-
     const post = await prisma.post.findUnique({
       where: { id: postId },
       select: { authorId: true },
@@ -100,18 +93,10 @@ export async function toggleLike(postId: string) {
 
     if (!post) throw new Error('Post not found');
 
-    if (existingLike) {
-      // unlike
-      await prisma.like.delete({
-        where: {
-          userId_postId: {
-            userId,
-            postId,
-          },
-        },
-      });
-    } else {
-      // like and create notification (only if liking someone else's post)
+    // Rely on the unique constraint as the decision point: try to create the
+    // like first; if it already exists (P2002) we unlike instead. This closes
+    // the read-then-write race where two rapid clicks both miss and throw.
+    try {
       await prisma.$transaction([
         prisma.like.create({
           data: {
@@ -132,6 +117,20 @@ export async function toggleLike(postId: string) {
             ]
           : []),
       ]);
+    } catch (err: any) {
+      if (err?.code === 'P2002') {
+        // duplicate like -> unlike
+        await prisma.like.delete({
+          where: {
+            userId_postId: {
+              userId,
+              postId,
+            },
+          },
+        });
+      } else {
+        throw err;
+      }
     }
 
     revalidatePath('/');

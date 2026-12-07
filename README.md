@@ -118,12 +118,14 @@ npm run dev        # http://localhost:3000
 
 ---
 
-## What I Would Improve Next
+## What I Improved
 
-Honest list, in the order I would do it:
+The previous improvement list is now addressed:
 
-1. **Revalidate the page that changed.** `updateProfile` calls `revalidatePath('/profile')`, but profiles live at `/profile/[username]`, so an edited profile can serve a stale cached copy.
-2. **Close the like race.** `toggleLike` reads for an existing like and then writes; two rapid clicks can both miss, and the unique index throws instead of toggling. Treat the constraint as the decision point and catch the duplicate.
-3. **Paginate in the database.** `getRandomUsers` fetches every mutual and fallback candidate, concatenates both lists in memory, then slices — so cost grows with the user table. A cursor with `take`/`skip` fixes it.
-4. **Ceiling on feed queries.** `getPosts` loads every post with all its comments and likes in one query; cursor pagination plus a limit on nested comments keeps the feed healthy.
-5. **Tests around the graph rules.** No self-follow, no duplicate like, notify only other people's posts — exactly what a unit test pins down, and the repo has none yet.
+1. **Revalidated the page that changed.** `updateProfile` now calls `revalidatePath('/profile/[username]')` for the edited user's actual profile path.
+2. **Closed the like race.** `toggleLike` now relies on the unique constraint as the decision point and catches the duplicate (`P2002`) to unlike, removing the read-then-write window.
+3. **Paginated in the database.** `getRandomUsers` now counts each bucket and fetches only the needed `take`/`skip` slices instead of loading every candidate into memory.
+4. **Ceiling on feed queries.** `getPosts` now takes `cursor`/`take` options and limits nested comments to 5 per post.
+5. **Tests around the graph rules.** A Vitest suite (`src/actions/__tests__/graph-rules.test.ts`) pins down no self-follow, no duplicate like, and notification-only-for-others invariants.
+
+Run the suite with `npm test`.
