@@ -36,11 +36,11 @@ exports.$Enums = {}
 
 /**
  * Prisma Client JS version: 6.7.0
- * Query Engine version: a9055b89e58b4b5bfb59600785423b1db3d0e75d
+ * Query Engine version: 3cff47a7f5d65c3ea74883f1d736e41d68ce91ed
  */
 Prisma.prismaVersion = {
   client: "6.7.0",
-  engine: "a9055b89e58b4b5bfb59600785423b1db3d0e75d"
+  engine: "3cff47a7f5d65c3ea74883f1d736e41d68ce91ed"
 }
 
 Prisma.PrismaClientKnownRequestError = PrismaClientKnownRequestError;
@@ -187,7 +187,7 @@ const config = {
       "value": "prisma-client-js"
     },
     "output": {
-      "value": "/Users/bishesmaharjan/Desktop/Codes/socially/src/generated/prisma",
+      "value": "/Users/bishesmaharjan/Downloads/Code/projects/Socially/src/generated/prisma",
       "fromEnvVar": null
     },
     "config": {
@@ -201,7 +201,7 @@ const config = {
       }
     ],
     "previewFeatures": [],
-    "sourceFilePath": "/Users/bishesmaharjan/Desktop/Codes/socially/prisma/schema.prisma",
+    "sourceFilePath": "/Users/bishesmaharjan/Downloads/Code/projects/Socially/prisma/schema.prisma",
     "isCustomOutput": true
   },
   "relativeEnvPaths": {
@@ -210,17 +210,16 @@ const config = {
   },
   "relativePath": "../../../prisma",
   "clientVersion": "6.7.0",
-  "engineVersion": "a9055b89e58b4b5bfb59600785423b1db3d0e75d",
+  "engineVersion": "3cff47a7f5d65c3ea74883f1d736e41d68ce91ed",
   "datasourceNames": [
     "db"
   ],
   "activeProvider": "postgresql",
-  "postinstall": false,
   "inlineDatasources": {
     "db": {
       "url": {
         "fromEnvVar": "DATABASE_URL",
-        "value": null
+        "value": "postgresql://neondb_owner:npg_LAGJ57dckOWz@ep-dawn-pine-bd9i88to-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
       }
     }
   },
