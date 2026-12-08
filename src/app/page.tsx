@@ -9,9 +9,9 @@ type Posts = Awaited<ReturnType<typeof getPosts>>;
 
 export default async function Home() {
   const user = await currentUser();
+  if (user) await syncUser();
   const posts: Posts = await getPosts();
   const dbUserId = await getDbUserId();
-  if (user) await syncUser();
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-10 gap-6">

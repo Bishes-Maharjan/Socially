@@ -9,7 +9,10 @@ export async function syncUser() {
     const user = await currentUser();
 
     if (!user) return;
-    const existingUser = await prisma.user.findUnique({
+    const email = user.emailAddresses?.[0]?.emailAddress;
+    if (!email) return;
+
+    const existingByClerk = await prisma.user.findUnique({
       where: {
         clerkId: user.id,
       },
@@ -24,15 +27,50 @@ export async function syncUser() {
       },
     });
 
-    if (existingUser) return existingUser;
+    if (existingByClerk) return existingByClerk;
+
+    // A row with the same email may already exist (e.g. a previous account
+    // or a username collision from an earlier sign-up). Link it to this Clerk
+    // identity instead of failing the unique constraint.
+    const existingByEmail = await prisma.user.findUnique({
+      where: { email },
+    });
+    if (existingByEmail) {
+      return prisma.user.update({
+        where: { id: existingByEmail.id },
+        data: {
+          clerkId: user.id,
+          name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || existingByEmail.name,
+          image: user.imageUrl || existingByEmail.image,
+        },
+        include: {
+          _count: {
+            select: {
+              followers: true,
+              following: true,
+              posts: true,
+            },
+          },
+        },
+      });
+    }
+
+    // Derive a unique username, appending a suffix on collision.
+    const baseUsername =
+      user.username ?? email.split('@')[0] ?? `user${Date.now()}`;
+    let username = baseUsername;
+    let suffix = 0;
+    while (await prisma.user.findUnique({ where: { username } })) {
+      suffix += 1;
+      username = `${baseUsername}${suffix}`;
+    }
 
     const dbUser = await prisma.user.create({
       data: {
         clerkId: user.id,
-        name: `${user.firstName || ''} ${user.lastName || ''}`,
-        username:
-          user.username ?? user.emailAddresses[0].emailAddress.split('@')[0],
-        email: user.emailAddresses[0].emailAddress,
+        name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || null,
+        username,
+        email,
         image: user.imageUrl,
       },
       include: {
@@ -77,7 +115,7 @@ export async function getDbUserId() {
   if (!clerkId) return null;
 
   const user = await getUserByClerkId(clerkId);
-  if (!user) throw new Error('User not found');
+  if (!user) return null;
 
   return user.id;
 }
