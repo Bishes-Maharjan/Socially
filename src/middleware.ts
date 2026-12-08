@@ -8,5 +8,7 @@ export const config = {
   matcher: [
     // Match all routes except static files and Next.js internals
     '/((?!api/webhook|_next/static|_next/image|favicon.ico).*)',
+    // Clerk auto-proxy path for production *.vercel.app hosts
+    '/__clerk/:path*',
   ],
 };
